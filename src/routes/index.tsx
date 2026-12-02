@@ -21,11 +21,25 @@ export const Route = createFileRoute("/")({
 type Kind = "tee" | "pants" | "shoes";
 type Color = "black" | "white";
 const KINDS: { kind: Kind; name: string; note: string; price: number; from: number; to: number; sizes: string[] }[] = [
-  { kind: "tee", name: "futbolka", note: "Oversize, og'ir paxta", price: 189000, from: 0, to: 46, sizes: ["S", "M", "L", "XL", "XXL"] },
-  { kind: "pants", name: "sport shim", note: "Toraygan bichim", price: 279000, from: 46, to: 84, sizes: ["S", "M", "L", "XL", "XXL"] },
-  { kind: "shoes", name: "krossovka", note: "Toza charm", price: 549000, from: 84, to: 100, sizes: ["39", "40", "41", "42", "43", "44", "45"] },
+  { kind: "tee", name: "futbolka", note: "Oversize, og'ir paxta", price: 189000, from: 0, to: 47, sizes: ["S", "M", "L", "XL", "XXL"] },
+  { kind: "pants", name: "sport shim", note: "Toraygan bichim", price: 279000, from: 47, to: 86, sizes: ["S", "M", "L", "XL", "XXL"] },
+  { kind: "shoes", name: "krossovka", note: "Toza charm", price: 549000, from: 86, to: 100, sizes: ["39", "40", "41", "42", "43", "44", "45"] },
 ];
 const FULL = 899000;
+// Cut lines between items; the pants/shoes cut steps because the two cuffs end at different heights.
+type Edge = [number, number][];
+const CUT1: Edge = [[0, 47], [100, 47]];
+const CUT2: Edge = [[0, 84.8], [50, 84.8], [50, 86.8], [100, 86.8]];
+const EDGES: Record<Kind, [Edge, Edge]> = {
+  tee: [[[0, 0], [100, 0]], CUT1],
+  pants: [CUT1, CUT2],
+  shoes: [CUT2, [[0, 100], [100, 100]]],
+};
+const shape = (k: Kind) => {
+  const [top, bot] = EDGES[k];
+  const pts = [...top.map(([x, y]) => [x, y - 0.15]), ...[...bot].reverse().map(([x, y]) => [x, y + 0.15])];
+  return `polygon(${pts.map(([x, y]) => `${x}% ${y}%`).join(", ")})`;
+};
 const IMG: Record<Color, string> = { black: lookBlack.url, white: lookWhite.url };
 const cName = (c: Color) => (c === "black" ? "Qora" : "Oq");
 const looks: { color: Color; code: string; title: string; dark: boolean }[] = [
@@ -96,7 +110,7 @@ function LookSplit({ look, onPick }: { look: (typeof looks)[number]; onPick: (p:
                 className="absolute inset-0 will-change-transform"
                 style={{
                   transform: `translate3d(${dir * s * 24 + shake}%, ${(i - 1) * s * 6}vh, ${Math.sin(Math.PI * t) * 160}px) rotateZ(${dir * Math.sin(Math.PI * clamp(t)) * 7}deg) rotateY(${dir * Math.sin(Math.PI * t) * 18}deg) scale(${1 - s * 0.04 + Math.sin(Math.PI * t) * 0.06})`,
-                  filter: `blur(${blur}px) drop-shadow(0 ${30 * s}px ${40 * s}px rgba(0,0,0,${0.25 * s}))`,
+                  filter: t > 0 ? `blur(${blur}px) drop-shadow(0 ${30 * s}px ${40 * s}px rgba(0,0,0,${0.25 * s}))` : "none",
                   zIndex: 3 - i,
                 }}
               >
@@ -105,7 +119,7 @@ function LookSplit({ look, onPick }: { look: (typeof looks)[number]; onPick: (p:
                   alt={i === 0 ? `${look.title}: futbolka, sport shim, krossovka` : ""}
                   fetchPriority={look.color === "black" ? "high" : undefined}
                   className="h-full w-full object-cover"
-                  style={{ clipPath: `inset(${k.from}% 0 ${100 - k.to}% 0)` }}
+                  style={{ clipPath: shape(k.kind) }}
                 />
                 {i > 0 && (
                   <div
@@ -191,17 +205,15 @@ function Builder({ onPick }: { onPick: (p: Pick[]) => void }) {
         <div className="relative mx-auto aspect-[1152/1440] w-full max-w-md">
           {KINDS.map((k) =>
             (["black", "white"] as Color[]).map((c) => (
-              <img
-                key={k.kind + c}
-                src={IMG[c]}
-                alt=""
-                loading="lazy"
-                className="absolute inset-0 h-full w-full object-cover transition-all duration-700 ease-[cubic-bezier(.7,0,.2,1)]"
-                style={{
-                  clipPath: combo[k.kind] === c ? `inset(${k.from}% 0 ${100 - k.to}% 0)` : `inset(${k.from}% ${c === "white" ? 0 : 100}% ${100 - k.to}% ${c === "white" ? 100 : 0}%)`,
-                  transform: bump === k.kind && combo[k.kind] === c ? "scale(1.02)" : "none",
-                }}
-              />
+              <div key={k.kind + c} className="absolute inset-0" style={{ clipPath: shape(k.kind), transform: bump === k.kind && combo[k.kind] === c ? "scale(1.02)" : "none", transition: "transform .7s" }}>
+                <img
+                  src={IMG[c]}
+                  alt=""
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover transition-[clip-path] duration-700 ease-[cubic-bezier(.7,0,.2,1)]"
+                  style={{ clipPath: combo[k.kind] === c ? "inset(0)" : `inset(0 ${c === "white" ? 0 : 100}% 0 ${c === "white" ? 100 : 0}%)` }}
+                />
+              </div>
             )),
           )}
           <span className="sr-only">{KINDS.map((k) => `${cName(combo[k.kind])} ${k.name}`).join(", ")}</span>
@@ -233,11 +245,12 @@ function Builder({ onPick }: { onPick: (p: Pick[]) => void }) {
 function PickSheet({ picks, onClose, onConfirm }: { picks: Pick[]; onClose: () => void; onConfirm: (items: BagItem[]) => void }) {
   const [items, setItems] = useState<(Pick & { size: string | null })[]>(picks.map((p) => ({ ...p, size: null })));
   const ready = items.every((x) => x.size);
+  const [zoom, setZoom] = useState<Pick | null>(null);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && (zoom ? setZoom(null) : onClose());
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  }, [onClose, zoom]);
   const upd = (i: number, v: Partial<Pick & { size: string | null }>) => setItems((a) => a.map((x, j) => (j === i ? { ...x, ...v } : x)));
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label="Rang va razmer tanlash">
@@ -252,9 +265,9 @@ function PickSheet({ picks, onClose, onConfirm }: { picks: Pick[]; onClose: () =
           return (
             <div key={k.kind} className="mt-8 border-b border-foreground/15 pb-8">
               <div className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-4">
-                <div className="relative h-20 overflow-hidden">
-                  <img src={IMG[it.color]} alt="" className="h-full w-full object-cover transition-opacity" style={{ objectPosition: `50% ${(k.from + k.to) / 2}%` }} />
-                </div>
+                <button type="button" aria-label={`${cName(it.color)} ${k.name} rasmini kattalashtirish`} onClick={() => setZoom({ kind: k.kind, color: it.color })} className="group relative h-20 w-16 overflow-hidden bg-muted">
+                  <PartImage kind={k.kind} color={it.color} className="transition-transform duration-500 group-hover:scale-110" />
+                </button>
                 <div className="min-w-0">
                   <p className="text-xl font-light">{cName(it.color)} {k.name}</p>
                   <p className="text-sm text-muted-foreground">{sum(k.price)}</p>
@@ -290,7 +303,28 @@ function PickSheet({ picks, onClose, onConfirm }: { picks: Pick[]; onClose: () =
           </button>
         </div>
       </div>
+      {zoom && (
+        <button type="button" aria-label="Kattalashtirishni yopish" onClick={() => setZoom(null)} className="absolute inset-0 z-10 flex items-center justify-center bg-ink/90 p-6 animate-in fade-in zoom-in-95 duration-300">
+          <span className="relative block h-[80vh] w-[min(80vw,60vh)] overflow-hidden bg-background">
+            <PartImage kind={zoom.kind} color={zoom.color} />
+          </span>
+          <span className="absolute right-6 top-6 text-xs tracking-[0.3em] text-ink-foreground">YOPISH ✕</span>
+        </button>
+      )}
     </div>
+  );
+}
+
+// Shows only one item from the look photo, centred in its box.
+function PartImage({ kind, color, className = "" }: { kind: Kind; color: Color; className?: string }) {
+  const k = KINDS.find((x) => x.kind === kind)!;
+  const span = k.to - k.from;
+  return (
+    <span className={`absolute inset-0 flex items-center justify-center ${className}`}>
+      <span className="relative block w-full" style={{ aspectRatio: `1152 / ${1440 * (span / 100)}`, overflow: "hidden", maxHeight: "100%" }}>
+        <img src={IMG[color]} alt={`${cName(color)} ${k.name}`} className="absolute left-0 w-full" style={{ height: `${10000 / span}%`, top: `${(-k.from * 100) / span}%`, clipPath: shape(kind), objectFit: "cover" }} />
+      </span>
+    </span>
   );
 }
 
