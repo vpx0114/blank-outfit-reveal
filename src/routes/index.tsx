@@ -304,8 +304,8 @@ function PickSheet({ picks, onClose, onConfirm }: { picks: Pick[]; onClose: () =
         </div>
       </div>
       {zoom && (
-        <button type="button" aria-label="Kattalashtirishni yopish" onClick={() => setZoom(null)} className="absolute inset-0 z-10 flex items-center justify-center bg-ink/90 p-6 animate-in fade-in zoom-in-95 duration-300">
-          <span className="relative block h-[80vh] w-[min(80vw,60vh)] overflow-hidden bg-background">
+        <button type="button" aria-label="Kattalashtirishni yopish" onClick={() => setZoom(null)} className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/90 p-6 animate-in fade-in zoom-in-95 duration-300">
+          <span className="relative block h-[80vh] w-[min(90vw,70vh)] overflow-hidden bg-[#ebe6de]">
             <PartImage kind={zoom.kind} color={zoom.color} />
           </span>
           <span className="absolute right-6 top-6 text-xs tracking-[0.3em] text-ink-foreground">YOPISH ✕</span>
@@ -320,10 +320,8 @@ function PartImage({ kind, color, className = "" }: { kind: Kind; color: Color; 
   const k = KINDS.find((x) => x.kind === kind)!;
   const span = k.to - k.from;
   return (
-    <span className={`absolute inset-0 flex items-center justify-center ${className}`}>
-      <span className="relative block w-full" style={{ aspectRatio: `1152 / ${1440 * (span / 100)}`, overflow: "hidden", maxHeight: "100%" }}>
-        <img src={IMG[color]} alt={`${cName(color)} ${k.name}`} className="absolute left-0 w-full" style={{ height: `${10000 / span}%`, top: `${(-k.from * 100) / span}%`, clipPath: shape(kind), objectFit: "cover" }} />
-      </span>
+    <span className={`absolute inset-0 overflow-hidden ${className}`}>
+      <img src={IMG[color]} alt={`${cName(color)} ${k.name}`} className="absolute left-1/2 max-w-none -translate-x-1/2" style={{ height: `${(100 * 100) / span}%`, top: `${(-k.from * 100) / span}%`, clipPath: shape(kind) }} />
     </span>
   );
 }

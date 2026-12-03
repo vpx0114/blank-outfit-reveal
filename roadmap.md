@@ -1,0 +1,1 @@
+- [ ] Standalone HTML version with user's background, cart button, logo intro from BLANK.html
